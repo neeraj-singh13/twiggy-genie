@@ -1,0 +1,4 @@
+Captured draft Show me vegetarian food under 300 rupees. No peanuts.
+PASS vegetarian, peanut excluded, INR 300 cap, zero orders [ 'D2556', 'D1066', 'D1054', 'D0769', 'D1511' ]
+PASS simulated microphone, review, send, filtered results
+PASS mobile width

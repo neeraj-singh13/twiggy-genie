@@ -1,0 +1,4 @@
+docker mixed exit 0
+docker switch exit 0
+edge mixed exit 0
+edge switch exit 0

@@ -1,0 +1,4 @@
+PASS group builder, safety events, confirmation, cart cleared
+Captured draft Show me vegetarian food under 300 rupees, no peanuts.
+PASS simulated microphone, review, send, filtered results
+PASS mobile width

@@ -1,0 +1,14 @@
+PASS group builder, safety events, confirmation, cart cleared
+Captured draft Show me veg food under 300 rupees. No peanuts.
+AssertionError [ERR_ASSERTION]: The input did not match the regular expression /vegetarian/i. Input:
+
+'Show me veg food under 300 rupees. No peanuts.'
+
+    at %USERPROFILE%\OneDrive\Desktop\twiggy_genie_v1\twiggy\scripts\bonus_browser.cjs:45:12 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: 'Show me veg food under 300 rupees. No peanuts.',
+  expected: /vegetarian/i,
+  operator: 'match',
+  diff: 'simple'
+}

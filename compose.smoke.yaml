@@ -1,0 +1,12 @@
+services:
+  backend:
+    environment:
+      GENIE_USE_LLM: "0"
+  frontend:
+    ports:
+      - "127.0.0.1:13000:3000"
+    environment:
+      PUBLIC_ORIGIN: http://127.0.0.1:13000
+      COOKIE_SECURE: "0"
+  proxy:
+    profiles: ["production"]

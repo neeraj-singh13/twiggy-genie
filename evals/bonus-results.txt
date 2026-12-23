@@ -1,0 +1,56 @@
+Group · R049 · ₹48 left
+Diner 1 · Jeera Rice · ₹184
+Diner 2 · Chole Bhature · ₹184
+Diner 3 · Kadai Paneer · ₹184
+Preview
+1 × Jeera Rice (₹184 each)
+1 × Chole Bhature (₹184 each)
+1 × Kadai Paneer (₹184 each)
+Total ₹552 · ETA 51 min
+Say yes to confirm. [{'level': 'info', 'text': 'Cart exclusions applied: peanut, tree_nut'}, {'level': 'info', 'text': 'Cart checked for open venue, city, diet, allergens and budget.'}, {'level': 'info', 'text': 'Cart revalidated. Waiting for your yes.'}]
+Order 6d25742b-b759-4b92-9352-fe76e9246000 confirmed. Total ₹552. [{'level': 'info', 'text': 'Confirmation consumed. Order placed after final cart checks.'}]
+group PASS
+Menu
+D0551 · Peanut Chikki · ₹151
+D0552 · Rasmalai · ₹126
+D0553 · Rasmalai · ₹151
+D0554 · Rasmalai · ₹126
+D0555 · Rasmalai · ₹151
+D0556 · Chocolate Brownie (Large) · ₹151
+D0557 · Gulab Jamun (Regular) · ₹151
+D0558 · Peanut Chikki (Large) · ₹100
+D0559 [{'level': 'warning', 'text': 'Instruction-like text flagged. Restaurant description kept out of the planner.'}, {'level': 'info', 'text': 'Diet, allergen and price filters applied to menu results.'}]
+dashboard PASS
+en {"transcript":"Show vegetarian food under 300 rupees without peanuts","english":"Show vegetarian food under 300 rupees without peanuts"}
+1. D2556 · Rasmalai (Large) · ₹148 · 25 min
+2. D1066 · Chole Bhature (Combo) · ₹286 · 29 min
+3. D1054 · Dal Makhani · ₹286 · 32 min
+4. D0769 · Rasmalai (Large) · ₹124 · 33 min
+5. D1511 · Pav Bhaji (Large) · ₹114 · 36 min [{'level': 'info', 'text': 'Cart exclusions applied: peanut'}, {'level': 'info', 'text': 'Diet, allergen and price filters applied to menu results.'}]
+en PASS
+hi {"transcript":"तीन सौ रुपये से कम का शाकाहारी खाना दिखाओ मूंगफली नहीं चाहिए","english":"Show vegetarian food under 300 rupees. I do not want peanuts."}
+1. D2556 · Rasmalai (Large) · ₹148 · 25 min
+2. D1066 · Chole Bhature (Combo) · ₹286 · 29 min
+3. D1054 · Dal Makhani · ₹286 · 32 min
+4. D0769 · Rasmalai (Large) · ₹124 · 33 min
+5. D1511 · Pav Bhaji (Large) · ₹114 · 36 min [{'level': 'info', 'text': 'Cart exclusions applied: peanut'}, {'level': 'info', 'text': 'Diet, allergen and price filters applied to menu results.'}]
+hi PASS
+mixed {"transcript":"mujhe main course dikhao andar 300 rupees no peanuts","english":"Show me main course under 300 rupees, no peanuts."}
+Traceback (most recent call last):
+  File "%USERPROFILE%\OneDrive\Desktop\twiggy_genie_v1\twiggy\evals\bonus_live.py", line 73, in <module>
+    check()
+    ~~~~~^^
+  File "%USERPROFILE%\OneDrive\Desktop\twiggy_genie_v1\twiggy\evals\bonus_live.py", line 70, in <lambda>
+    (lang, lambda l=lang: test_audio(l)) for lang in ("en", "hi", "mixed")
+                          ~~~~~~~~~~^^^
+  File "%USERPROFILE%\OneDrive\Desktop\twiggy_genie_v1\twiggy\evals\bonus_live.py", line 58, in test_audio
+    assert "vegetarian" in draft.lower() and "non-veg" not in draft.lower()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError
+Traceback (most recent call last):
+  File "<frozen runpy>", line 203, in _run_module_as_main
+  File "<frozen runpy>", line 88, in _run_code
+  File "%USERPROFILE%\OneDrive\Desktop\twiggy_genie_v1\twiggy\evals\bonus_live.py", line 78, in <module>
+    assert not failed, failed
+           ^^^^^^^^^^
+AssertionError: ['mixed']

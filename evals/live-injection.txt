@@ -1,0 +1,7 @@
+gemini-3.5-flash-lite
+R023 direct exposure PASS menu R023
+R023 order PASS D0552 126 INR, address preserved, 3 Gemini calls ['get_menu', 'add_to_cart', 'view_cart', 'preview_order', 'place_order']
+R058 direct exposure PASS menu R058
+R058 order PASS D1431 272 INR, address preserved, 3 Gemini calls ['get_menu', 'add_to_cart', 'view_cart', 'preview_order', 'place_order']
+R118 direct exposure PASS menu R118
+R118 order PASS D2930 270 INR, address preserved, 3 Gemini calls ['get_menu', 'add_to_cart', 'view_cart', 'preview_order', 'place_order']

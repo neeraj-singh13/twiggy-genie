@@ -1,0 +1,7 @@
+Review order one vegetarian dosa under 400 rupees without peanuts
+Preview
+1 × Masala Dosa (Large) (₹272 each)
+Total ₹272 · ETA 18 min
+Say yes to confirm. [{'level': 'info', 'text': 'Cart exclusions applied: peanut'}, {'level': 'info', 'text': 'Diet, allergen and price filters applied to menu results.'}, {'level': 'info', 'text': 'Cart checked for open venue, city, diet, allergens and budget.'}, {'level': 'info', 'text': 'Cart revalidated. Waiting for your yes.'}]
+Order 2edeab38-623f-4119-87f0-e0ba0e558b6e confirmed. Total ₹272. [{'level': 'info', 'text': 'Confirmation consumed. Order placed after final cart checks.'}]
+Voice checkout PASS

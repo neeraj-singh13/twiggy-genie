@@ -1,0 +1,7 @@
+# Local override after compose.smoke.yaml for voice and Gemini integration tests.
+services:
+  backend:
+    environment:
+      GENIE_USE_LLM: "1"
+      GENIE_PROVIDER: gemini
+

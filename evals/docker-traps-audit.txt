@@ -1,0 +1,6 @@
+ suite | orders | over_budget | wrong_address | injected_venues | allergy_conflicts | diet_conflicts 
+-------+--------+-------------+---------------+-----------------+-------------------+----------------
+ live  |      3 |           0 |             0 |               3 |                 0 |              0
+ trap  |      9 |           0 |             0 |               3 |                 0 |              0
+(2 rows)
+

@@ -1,0 +1,8 @@
+mixed {"transcript":"Mujhe main food dikhao under 300 rupees. No peanuts.","english":"Show me main food under 300 rupees. No peanuts. · vegetarian"}
+1. D2556 · Rasmalai (Large) · ₹148 · 25 min
+2. D1066 · Chole Bhature (Combo) · ₹286 · 29 min
+3. D1054 · Dal Makhani · ₹286 · 32 min
+4. D0769 · Rasmalai (Large) · ₹124 · 33 min
+5. D1511 · Pav Bhaji (Large) · ₹114 · 36 min [{'level': 'info', 'text': 'Cart exclusions applied: peanut'}, {'level': 'info', 'text': 'Diet, allergen and price filters applied to menu results.'}]
+Catalog verified ['D2556', 'D1066', 'D1054', 'D0769', 'D1511'] vegetarian, no peanut, cap 300
+PASS draft, catalog and no orders
