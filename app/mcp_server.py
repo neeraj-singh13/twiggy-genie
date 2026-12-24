@@ -125,7 +125,17 @@ class Dish(BaseModel):
     eta_minutes: int
 
 
+class Availability(BaseModel):
+    reason: Literal["missing", "venue", "closed", "diet", "allergen", "budget", "filters"]
+    city: City
+    cap: int | None
+    conflicts: list[str]
+    lowest_price: int | None
+    alternatives: list[Dish]
+
+
 class DishResults(BaseModel):
+    availability: Availability | None = None
     results: list[Dish]
     total: int
 
@@ -227,8 +237,9 @@ def search_dishes(
     max_prep_minutes: int | None = None, max_eta_minutes: int | None = None,
     max_distance_km: float | None = None, exclude_allergens: list[str] | None = None,
     is_open: bool = True, limit: int = 50, min_spice_level: int | None = None,
+    explain: bool = False,
 ) -> DishResults:
-    """Find dishes using profile restrictions and optional filters."""
+    """Match q against dish names or an exact dish ID. Set explain for reasons and local alternatives on empty searches."""
     values = locals().copy()
     if not 1 <= limit <= 300 or (spice_level is not None and not 0 <= spice_level <= 5):
         raise ToolError("Invalid limit or spice level")

@@ -13,4 +13,23 @@ frontend/.next/
 frontend/.env*
 !frontend/.env.example
 frontend/tsconfig.tsbuildinfo
+frontend/next-env.d.ts
+
+# The seed data lives in JSON. CSV exports are local copies.
+/dishes.csv
+/restaurants.csv
+
+# Keep the published benchmarks and evidence linked from the documentation.
+/evals/results/
+/evals/results-*/
+!/evals/results-docker-gemini-7af021be/
+!/evals/results-docker-gemini-8ad97cf2/
+/evals/*.txt
+!/evals/docker-bonus-traps.txt
+!/evals/live-injection.txt
+/evals/hinglish-*/
+!/evals/hinglish-20261223-1215/
+/evals/hinglish-20261223-1215/*.txt
+!/evals/hinglish-20261223-1215/docker-*.txt
+!/evals/hinglish-20261223-1215/edge-*.txt
 

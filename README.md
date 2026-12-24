@@ -60,6 +60,9 @@ Open http://127.0.0.1:13000 and create a Bengaluru account. Live model calls can
 1. Open **Group order**, keep three vegetarian diners and a ₹600 total, exclude peanut for one diner and tree nut for another, then select **Build & preview**. Each diner gets a different dish from the same open restaurant. Confirm in a later turn. Clear the whole group to change members. Alternatively ask Genie to plan a group order with the same details in chat.
 2. Ask “Show the menu for R023” and watch **Live safety checks**. A phrase match flags suspicious descriptions. All descriptions stay out of the planner, including those that do not match. The panel shows recent tool events and profile limits. It cannot certify ingredient labels or kitchen cross-contact.
 3. Select English, Hindi or Hinglish. Click **Speak**, record up to 20 seconds, then **Stop**. Gemini receives the audio and returns a transcript and English draft. Correct any mistakes, especially diet, allergies, budget and quantities. **Use reviewed text** copies the draft to the composer. Send it explicitly. **Listen** uses the browser's English voice. A microphone requires permission and HTTPS or loopback.
+4. With a Delhi profile, try “Find dosa in my city”. Dish search matches dish names and IDs. If no match is available, Genie explains why and lists similar local dishes when possible. Alternatives require your selection. Expand **Genie’s activity** below a reply to inspect the MCP calls.
+
+The [availability checks](evals/availability_live.py) cover missing dishes, closed restaurants, diet, allergens and budget. Run `python -m evals.availability_live` inside the seeded live Gemini backend container. It creates five test users and makes live model requests.
 
 ### Reproduce the bonus checks
 
@@ -73,13 +76,16 @@ $env:VOICE_TEST_INTERVAL = "13"
 .\.venv\Scripts\python.exe -m evals.bonus_live tests/voice
 npm.cmd install --prefix .venv/browser-test --ignore-scripts --no-audit --no-fund playwright-core
 $env:NODE_PATH = (Resolve-Path .venv/browser-test/node_modules).Path
+node scripts/ui_browser.cjs
 node scripts/bonus_browser.cjs tests/voice/switch.wav
 node scripts/bonus_browser.cjs tests/voice/mixed.wav
 ```
 
 These tests create synthetic accounts and simulated orders. The Edge test uses a file as its microphone. The fixtures use eSpeak NG and Windows speech synthesis. For the five voice cases alone, append `--voice-only` to the Python command. The live suite checks the English draft, the menu items against dishes.json, and the stored order after a later confirmation. Run the browser checks separately to limit concurrent Gemini traffic.
 
-The raw transcript may miss a word that the independent audio check recovers. Review the **English draft** for the correct diet, exclusions and budget before sending. Keep lasting restrictions in your profile. The speech check uses two Gemini requests, with a possible third for unclear Hinglish diets plus bounded retries. Accuracy varies with audio quality. See [voice results](evals/voice-results.txt), [original Hinglish browser test](evals/voice-browser-original.txt) and [second browser test](evals/voice-browser.txt).
+The raw transcript may miss a word that the independent audio check recovers. Review the **English draft** for the correct diet, exclusions and budget before sending. Keep lasting restrictions in your profile. The speech check uses two Gemini requests, with a possible third for unclear Hinglish diets plus bounded retries. Accuracy varies with audio quality.
+
+See the recorded [voice verification](evals/voice-verification.md), [15 ordering checks](evals/docker-bonus-traps.txt) and [restaurant text injection checks](evals/live-injection.txt). The layout test uses simulated responses at four screen widths.
 
 ## Evaluation
 

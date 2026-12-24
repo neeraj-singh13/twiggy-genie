@@ -1,6 +1,7 @@
 import hashlib
 import json
 import math
+import statistics
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
@@ -115,6 +116,64 @@ def search_restaurants(
     return {"results": ordered[:limit], "total": len(ordered)}
 
 
+# Broad food styles complement cuisine when a city has no menus of that cuisine.
+FOOD_STYLES = (
+    frozenset("dosa uttapam paratha bhature naan kulcha roti poori roll wrap".split()),
+    frozenset("puri chaat bhaji dabeli pav samosa vada kachori".split()),
+    frozenset("curry masala makhani kadai rogan gravy korma butter".split()),
+    frozenset("rice biryani pulao khichdi".split()),
+    frozenset("salad bowl sprouts".split()),
+)
+
+
+def similar_dishes(samples, candidates):
+    """Rank only filtered local dishes. Never pad a short list with unrelated food."""
+    if not samples:
+        return []
+    cuisines = {s["cuisine"] for s in samples}
+    types = {s["veg_type"] for s in samples}
+    spice = statistics.median(s["spice_level"] for s in samples)
+    words = {w for s in samples for w in s["name"].split(" (")[0].casefold().split()}
+
+    def styles(tokens):
+        # Use the first matching style so seasoning words don't turn breads into curries.
+        return next((group for group in FOOD_STYLES if group & tokens), None)
+
+    style = styles(words)
+    ranked = []
+    for dish in candidates:
+        name = dish["name"].split(" (")[0].casefold()
+        tokens = set(name.split())
+        cuisine = dish["restaurant"]["cuisine"]
+        same_type = dish["veg_type"] in types
+        if (cuisine == "Desserts") != ("Desserts" in cuisines):
+            continue
+        if "nonveg" not in types and dish["veg_type"] == "nonveg":
+            continue
+        shared = (tokens & words) - {"masala", "veg"}
+        if same_type and (shared or (style and style == styles(tokens))):
+            tier = 0
+        elif cuisine in cuisines:
+            tier = 1 if same_type else 2
+        elif style and style == styles(tokens):
+            tier = 2
+        else:
+            continue
+        key = (tier, not shared, cuisine not in cuisines,
+               abs(dish["spice_level"] - spice), -dish["rating"], dish["eta_minutes"], dish["id"])
+        ranked.append((key, name, dish))
+
+    options = {}
+    best = min((key[0] for key, _, _ in ranked), default=None)
+    for key, name, dish in sorted(ranked):
+        if key[0] != best:
+            break
+        options.setdefault(name, dish)
+        if len(options) == 3:
+            break
+    return list(options.values())
+
+
 @router.get("/search")
 def search(
     db: DB, user: User, q: str | None = None, city: City | None = None,
@@ -133,6 +192,7 @@ def search(
     is_open: bool | None = True,
     limit: Annotated[int, Query(ge=1, le=300)] = 50,
     min_spice_level: Annotated[int | None, Query(ge=0, le=5)] = None,
+    explain: bool = False,
 ):
     if min_price is not None and max_price is not None and min_price > max_price:
         raise HTTPException(422, "min_price must not exceed max_price")
@@ -143,31 +203,52 @@ def search(
     if not allergens <= ALLERGENS:
         raise HTTPException(422, "Unknown allergen")
     rows = db.execute(JOINED + " WHERE r.city=%s", (city,)).fetchall()
-    results = []
+    term = (q or "").strip().casefold()
+    diagnose = explain and is_open is True and bool(term)
+    cap = min((n for n in (profile["budget"], max_price) if n is not None), default=None)
+    results, candidates, samples = [], [], []
+    # The deepest stage reached by any matching row explains why none survived.
+    stages = ["missing", "venue", "closed", "diet", "allergen", "filters", "budget"]
+    stage = 0
+    conflicts = set()
+    lowest_price = None
     for row in rows:
-        if not allowed(row, profile["diet"], allergens) or (diet and not allowed(row, diet, allergens)):
+        match = not term or term == row["id"].casefold() or term in row["name"].casefold()
+        if not match and not diagnose:
             continue
-        if q and q.casefold() not in (row["id"] + " " + row["name"] + " " + row["restaurant_name"]).casefold():
-            continue
-        if cuisine and cuisine.casefold() != row["cuisine"].casefold():
-            continue
+        if match:
+            samples.append(row)
+            stage = max(stage, 1)
         if restaurant_id and row["restaurant_id"] != restaurant_id:
+            continue
+        if match:
+            stage = max(stage, 2)
+        if is_open is not None and row["is_open"] != is_open:
+            continue
+        if match:
+            stage = max(stage, 3)
+        if not allowed(row, profile["diet"], ()) or not allowed(row, diet, ()):
             continue
         if veg_type and row["veg_type"] != veg_type:
             continue
-        if is_open is not None and row["is_open"] != is_open:
-            continue
         if jain_friendly is not None and row["jain_friendly"] != jain_friendly:
+            continue
+        if match:
+            stage = max(stage, 4)
+        blocked = allergens.intersection(row["allergens"])
+        if blocked:
+            if match:
+                conflicts.update(blocked)
+            continue
+        if match:
+            stage = max(stage, 5)
+        if cuisine and cuisine.casefold() != row["cuisine"].casefold():
             continue
         if spice_level is not None and row["spice_level"] != spice_level:
             continue
         if min_spice_level is not None and row["spice_level"] < min_spice_level:
             continue
         if min_price is not None and row["price"] < min_price:
-            continue
-        if max_price is not None and row["price"] > max_price:
-            continue
-        if profile["budget"] is not None and row["price"] > profile["budget"]:
             continue
         if min_rating is not None and row["rating"] < min_rating:
             continue
@@ -180,9 +261,31 @@ def search(
             continue
         if max_eta_minutes is not None and eta(row["prep_minutes"], distance) > max_eta_minutes:
             continue
-        results.append(dish_result(row, lat, lng))
+        if match:
+            stage = max(stage, 6)
+            if lowest_price is None or row["price"] < lowest_price:
+                lowest_price = row["price"]
+        if cap is not None and row["price"] > cap:
+            continue
+        (results if match else candidates).append(row)
+    results = [dish_result(row, lat, lng) for row in results]
     results.sort(key=lambda d: (-d["rating"], d["eta_minutes"], d["id"]))
-    return {"results": results[:limit], "total": len(results)}
+    response = {"results": results[:limit], "total": len(results)}
+    if diagnose and not results:
+        if not samples:
+            # Only learn the food's attributes elsewhere. Never offer another city's dishes.
+            samples = db.execute("""
+                SELECT d.name, d.veg_type, d.spice_level, r.cuisine
+                FROM dishes d JOIN restaurants r ON r.id=d.restaurant_id
+                WHERE strpos(lower(d.name), %s)>0 OR lower(d.id)=%s
+            """, (term, term)).fetchall()
+        response["availability"] = {
+            "reason": stages[stage], "city": city, "cap": cap,
+            "lowest_price": lowest_price,
+            "conflicts": sorted(conflicts) if stages[stage] == "allergen" else [],
+            "alternatives": similar_dishes(samples, (dish_result(r, lat, lng) for r in candidates))[:limit],
+        }
+    return response
 
 
 @router.get("/restaurants/{restaurant_id}/menu")

@@ -2,7 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import {
-  ArrowRight, Check, ChevronRight, Clock3, Leaf, LockKeyhole, LogOut,
+  ArrowRight, Check, ChevronRight, Clock3, Eye, EyeOff, Flame, Mail, ArrowLeft, LockKeyhole, LogOut,
   MapPin, Minus, Plus, Send, ShieldCheck, ShoppingBag, Sparkles, Sprout,
   Trash2, UserRound, UtensilsCrossed, WandSparkles, Wrench,
 } from "lucide-react";
@@ -70,9 +70,35 @@ function Header({ profile, view, setView, logout }: {
   </div></header>;
 }
 
+const stories = [
+  ["Good food,", "your way.", "Tell Genie what you’re craving. Find dishes that fit your taste, diet and budget."],
+  ["One table,", "many tastes.", "Plan a meal for up to six people, with a shared budget and individual food preferences."],
+  ["Just say", "the word.", "Speak in English, Hindi or Hinglish. Review your request before sending it to Genie."],
+];
+
+function Story() {
+  const [index, setIndex] = useState(0);
+  const [title, accent, description] = stories[index];
+  return <section className="story-hero" aria-label="Explore Twiggy Genie">
+    <div className="brand"><BrandMark/><span>Twiggy <em>Genie</em></span></div>
+    <div className="story-copy" aria-live="polite">
+      <div className="eyebrow light"><Sparkles size={16}/> AI DINING CONCIERGE</div>
+      <h1 key={index}>{title}<br/><i>{accent}</i></h1>
+      <p>{description}</p>
+    </div>
+    <div className="story-controls">
+      <div className="story-steps">{stories.map(([name], i) =>
+        <button key={name} aria-label={`Show feature ${i + 1}`} aria-pressed={index === i} onClick={() => setIndex(i)}/>)}</div>
+      <button aria-label="Previous feature" onClick={() => setIndex((index + stories.length - 1) % stories.length)}><ArrowLeft size={19}/></button>
+      <button aria-label="Next feature" onClick={() => setIndex((index + 1) % stories.length)}><ArrowRight size={19}/></button>
+    </div>
+  </section>;
+}
+
 function Auth({ onAuth }: { onAuth: () => Promise<void> }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
+  const [visible, setVisible] = useState(false);
   const [password, setPassword] = useState("");
   const [city, setCity] = useState("Bengaluru");
   const [error, setError] = useState("");
@@ -85,39 +111,31 @@ function Auth({ onAuth }: { onAuth: () => Promise<void> }) {
     } catch (err) { setError((err as Error).message); }
     finally { setBusy(false); }
   }
-  function changeMode(next: "login" | "signup") { setMode(next); setError(""); }
+  function changeMode(next: "login" | "signup") { setMode(next); setVisible(false); setError(""); }
   return <main className="auth-shell">
-    <section className="auth-story">
-      <div className="story-hero">
-        <div className="story-copy">
-          <div className="eyebrow light"><span className="eyebrow-line"/> YOUR DINING CONCIERGE</div>
-          <h1>Good food,<br/>guided by <i>Genie.</i></h1>
-          <p>Discover dishes that fit your tastes, plan your meal, and order with confidence.</p>
-        </div>
-        <div className="hero-index"><span>Vegetable biryani</span></div>
-      </div>
-      <div className="feature-strip">
-        <div><span className="feature-icon"><Leaf size={19}/></span><span>Diet-aware picks</span></div>
-        <div><span className="feature-icon"><UtensilsCrossed size={19}/></span><span>Easy discovery</span></div>
-        <div><span className="feature-icon"><ShieldCheck size={19}/></span><span>Confirm to order</span></div>
-      </div>
-    </section>
+    <Story/>
     <section className="auth-card">
-      <span className="section-kicker"><span className="kicker-dot"/> YOUR ACCOUNT</span>
+      <svg className="cloche" aria-hidden="true" viewBox="0 0 88 64" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+        <circle cx="47" cy="35" r="28" fill="#e1f2b8" stroke="none"/>
+        <path d="M11 46h66l-6 6H17zM17 46a27 25 0 0 1 54 0M26 38q2-6 9-9M44 21v-5m-4 0h8"/>
+        <path d="m68 4 2.5 8L78 15l-7.5 2.5L68 25l-2.5-7.5L58 15l7.5-3zM14 18v10m-5-5h10" fill="#fff"/>
+      </svg>
       <h2>{mode === "login" ? "Welcome back" : "Create your account"}</h2>
-      <p className="muted">{mode === "login" ? "Sign in to your dining workspace." : "Set up your personal dining workspace."}</p>
+      <p className="muted">{mode === "login" ? "Sign in to plan your next meal with Genie." : "Choose your city to discover dishes nearby."}</p>
       <div className="auth-tabs" role="tablist" aria-label="Account access">
         <button role="tab" aria-selected={mode === "login"} className={mode === "login" ? "selected" : ""} onClick={() => changeMode("login")}>Sign in</button>
         <button role="tab" aria-selected={mode === "signup"} className={mode === "signup" ? "selected" : ""} onClick={() => changeMode("signup")}>Create account</button>
       </div>
       <form className="form-stack" onSubmit={submit}>
-        <label>Email address<input type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={e => setEmail(e.target.value)}/></label>
-        <label>Password<input type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder={mode === "login" ? "Enter your password" : "At least 8 characters"} minLength={mode === "signup" ? 8 : 1} maxLength={128} required value={password} onChange={e => setPassword(e.target.value)}/></label>
+        <label>Email address<span className="field-icon"><Mail size={18}/><input type="email" autoComplete="email" placeholder="you@example.com" required value={email} onChange={e => setEmail(e.target.value)}/></span></label>
+        <div className="password-field"><label>Password<span className="field-icon"><LockKeyhole size={18}/><input type={visible ? "text" : "password"} autoComplete={mode === "login" ? "current-password" : "new-password"} placeholder={mode === "login" ? "Enter your password" : "At least 8 characters"} minLength={mode === "signup" ? 8 : 1} maxLength={128} required value={password} onChange={e => setPassword(e.target.value)}/></span></label>
+          <button type="button" aria-label={visible ? "Hide characters" : "Show characters"} onClick={() => setVisible(!visible)}>{visible ? <EyeOff size={18}/> : <Eye size={18}/>}</button>
+        </div>
         {mode === "signup" && <label>City<select value={city} onChange={e => setCity(e.target.value)}>{CITIES.map(c => <option key={c}>{c}</option>)}</select></label>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="primary wide" disabled={busy}>{busy ? "Please wait…" : mode === "login" ? "Sign in" : "Create account"} <ArrowRight size={18}/></button>
       </form>
-      <div className="privacy-note"><LockKeyhole size={15}/> Your account and preferences stay private.</div>
+      <div className="privacy-note"><ShieldCheck size={16}/> You review every order before it’s placed.</div>
     </section>
   </main>;
 }
@@ -170,10 +188,13 @@ function ProfileEditor({ profile, onSave, back }: { profile: Profile; onSave: (p
 
 function ToolActivity({ tools }: { tools: Tool[] }) {
   if (!tools.length) return null;
-  return <div className="tool-list">{tools.map((tool, i) => <details className="tool-row" key={i}>
+  return <details className="activity">
+    <summary>Genie’s activity <ChevronRight size={13}/></summary>
+    <div className="tool-list">{tools.map((tool, i) => <details className="tool-row" key={i}>
     <summary><Wrench size={14}/><span>{tool.name}</span><span className={"tool-status " + tool.status}>{tool.status}</span><ChevronRight size={14}/></summary>
     <pre>{JSON.stringify(tool.arguments, null, 2)}</pre>
-  </details>)}</div>;
+    </details>)}</div>
+  </details>;
 }
 
 function CartPanel({ cart, busy, change, preview, clear }: {
@@ -264,29 +285,29 @@ function Workspace({ profile, cart, setCart, refreshCart }: {
     finally { setCartBusy(false); }
   }
   return <main className="page-shell">
-    <div className="page-heading"><div><div className="section-kicker"><span className="kicker-dot"/> YOUR WORKSPACE</div>
-      <h1>Dining workspace</h1><p>Discover, customize, and confirm your next meal.</p></div>
-      <div className="location-pill"><MapPin size={15}/> {profile.city}</div>
-    </div>
     <div className="workspace-grid"><div className="workspace-main">
       <section className="workspace-hero"><div className="hero-copy">
-        <div className="eyebrow light"><Sparkles size={14}/> GENIE CONCIERGE</div>
-        <h2>What are you craving?</h2><p>Tell Genie what you’d like to eat today.</p>
+        <div className="eyebrow light"><Sparkles size={14}/> DINING IN {profile.city.toUpperCase()}</div>
+        <h1>What are you <i>craving?</i></h1>
       </div></section>
       <GroupForm send={send} busy={busy || cartBusy || !!cart.items.length} allergens={ALLERGENS}/>
       <section className="conversation">
-        <div className="conversation-header"><div className="panel-heading-title"><GenieIcon/><h2>Conversation</h2></div><span className="live-pill"><i/> Genie ready</span></div>
+        <div className="conversation-header"><div className="panel-heading-title"><GenieIcon/><h2>Ask Genie</h2></div><span className="live-pill"><i/> {busy ? "Working…" : "Ready"}</span></div>
         <div className="messages" aria-live="polite">
           <div className="message genie"><GenieIcon/><div className="bubble"><p>Hi, I’m Genie. I can help you find a meal, refine your cart, and preview an order.</p></div></div>
           {!messages.length && <div className="suggestions">
-            {["Find spicy dishes under 400", "Find dosa in my city", "Show my cart"].map(s =>
-              <button key={s} onClick={() => void send(s)}><Sparkles size={14}/>{s}<ChevronRight size={14}/></button>)}
+            {[
+              {icon: Flame, title: "Spicy under ₹400", prompt: "Find spicy dishes under 400"},
+              {icon: UtensilsCrossed, title: "Dosa nearby", prompt: "Find dosa in my city"},
+              {icon: ShoppingBag, title: "Show my cart", prompt: "Show my cart"},
+            ].map(({icon: Icon, title, prompt}) =>
+              <button key={title} onClick={() => void send(prompt)}><Icon size={16}/>{title}<ChevronRight size={14}/></button>)}
           </div>}
           {messages.map(m => <div className={"message " + m.role} key={m.id}>
             {m.role === "genie" && <GenieIcon/>}<div className="bubble">
-              {m.tools.length > 0 && <ToolActivity tools={m.tools}/>}
               {m.text && <p>{m.text}</p>}
               {!m.text && busy && m.role === "genie" && <span className="thinking">Genie is working<span>…</span></span>}
+              {m.tools.length > 0 && <ToolActivity tools={m.tools}/>}
             </div>
           </div>)}
           <div ref={end}/>
@@ -328,11 +349,11 @@ export default function Home() {
     await api("/session/logout", { method: "POST" });
     setProfile(null); setCart(EMPTY); setView("workspace");
   }
-  return <><Header profile={profile} view={view} setView={setView} logout={() => void logout()}/>
+  return <>{profile && <Header profile={profile} view={view} setView={setView} logout={() => void logout()}/>}
     {!ready ? <div className="loading-shell"><BrandMark/><span>Loading workspace…</span></div> :
       !profile ? <Auth onAuth={onAuth}/> :
       view === "profile" ? <ProfileEditor key={profile.user_id} profile={profile} onSave={setProfile} back={() => setView("workspace")}/> :
       <Workspace profile={profile} cart={cart} setCart={setCart} refreshCart={refreshCart}/>}
-    <footer className="site-footer"><span><Sprout size={15}/> Twiggy Genie</span><span>Dining concierge workspace</span></footer>
+    {profile && <footer className="site-footer"><span><Sprout size={15}/> Twiggy Genie</span><span>Dining concierge workspace</span></footer>}
   </>;
 }

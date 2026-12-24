@@ -1,3 +1,0 @@
-PASS group builder, safety events, confirmation, cart cleared
-Error: Transcription rejected: Transcription unavailable. Please type your request.
-    at %USERPROFILE%\OneDrive\Desktop\twiggy_genie_v1\twiggy\scripts\bonus_browser.cjs:41:30

@@ -9,7 +9,7 @@ from langgraph.runtime import Runtime
 
 from app.genie.client import ToolFailure
 from app.genie.planner import (
-    Plan, SearchFilters, enforce_explicit_constraints, plan_message, stated_allergens, vague_request,
+    Plan, SearchFilters, category_search, enforce_explicit_constraints, plan_message, stated_allergens, vague_request,
 )
 
 
@@ -49,6 +49,31 @@ def allergy_args(state):
 
 def compatible(dish, exclusions):
     return not exclusions or ("allergens" in dish and set(exclusions).isdisjoint(dish["allergens"]))
+
+
+def dish_lines(dishes):
+    return "\n".join(
+        f'{i}. {d["id"]} · {clean_label(d["name"])} · ₹{d["price"]} · {d["eta_minutes"]} min'
+        for i, d in enumerate(dishes, 1)
+    )
+
+
+def unavailable_message(target, info):
+    city = info["city"]
+    allergens = ", ".join(a.replace("_", " ") for a in info.get("conflicts", []))
+    if info["reason"] == "budget" and info.get("lowest_price") is not None:
+        return (f"Matching {target} options in {city} start at ₹{info['lowest_price']} per dish, "
+                f"above your ₹{info['cap']} limit.")
+    reasons = {
+        "missing": f"No menu in {city} lists {target}.",
+        "venue": f"The selected restaurant in {city} doesn’t list {target}.",
+        "closed": f"Every restaurant serving {target} in {city} is closed right now.",
+        "diet": f"The open restaurants in {city} have no {target} that fits your diet.",
+        "allergen": f"The available {target} options in {city} list allergens you’re avoiding ({allergens}).",
+        "budget": f"The matching {target} options in {city} all exceed ₹{info.get('cap')} per dish.",
+        "filters": f"No {target} in {city} matches all your search filters.",
+    }
+    return reasons[info["reason"]]
 
 
 def preview_text(cart: dict) -> str:
@@ -117,7 +142,7 @@ def build_graph(checkpointer, planner=plan_message):
                 "available_choices": [{"id": c["id"]} for c in choices],
                 "previous_search": state.get("previous_search"),
             }
-            result = await planner(state["incoming"], context)
+            result = category_search(text, await planner(state["incoming"], context))
             if vague_request(text):
                 result = Plan(intent="clarify")
             venue = re.search(r"\b(?:order|get (?:me )?food)\s+from\s+([^,;.!?]+)", text, re.I)
@@ -226,6 +251,15 @@ def build_graph(checkpointer, planner=plan_message):
             if p.intent in ("search", "refine", "order", "add"):
                 ordering = p.intent == "order"
                 p.filters = enforce_explicit_constraints(state["incoming"], p.filters)
+                # For a literal dish lookup, the dish name is the full request. Model-inferred
+                # cuisine or meat tags must not constrain the alternatives to that dish.
+                if p.query and p.intent == "search" and re.fullmatch(
+                    rf"(?:find|show|search for|suggest|recommend)\s+(?:me\s+)?{re.escape(p.query)}"
+                    r"(?:\s+(?:in my city|near me|nearby))?[.!?]*", state["incoming"].strip(), re.I,
+                ):
+                    p.filters.cuisine = None
+                    if p.filters.veg_type == "nonveg" and not re.search(r"\bnon[ -]?veg", p.query, re.I):
+                        p.filters.veg_type = None
                 if ordering:
                     if not (p.query or p.dish_id or p.restaurant_id or p.filters.model_dump(exclude_defaults=True, exclude_none=True)):
                         return reply("What dish or cuisine would you like to order?")
@@ -249,6 +283,8 @@ def build_graph(checkpointer, planner=plan_message):
                 if p.restaurant_id:
                     args["restaurant_id"] = p.restaurant_id
                 args["limit"] = 5
+                if args.get("q"):
+                    args["explain"] = True
                 result = await tools.call("search_dishes", **args)
                 dishes = result["results"]
                 # Retry a plural food name in singular form without relaxing any filters.
@@ -258,18 +294,33 @@ def build_graph(checkpointer, planner=plan_message):
                     result = await tools.call("search_dishes", **{**args, "q": singular})
                     dishes = result["results"]
                 # Verify request-specific constraints at the selection boundary as well.
-                dishes = [d for d in dishes if
-                          (args.get("min_spice_level") is None or d.get("spice_level", -1) >= args["min_spice_level"])
-                          and (args.get("max_price") is None or d["price"] <= args["max_price"])
-                          and (args.get("max_eta_minutes") is None or d["eta_minutes"] <= args["max_eta_minutes"])
-                          and compatible(d, state["excluded"])]
+                def eligible(d):
+                    return (
+                        (args.get("min_spice_level") is None or d.get("spice_level", -1) >= args["min_spice_level"])
+                        and (args.get("max_price") is None or d["price"] <= args["max_price"])
+                        and (args.get("max_eta_minutes") is None or d["eta_minutes"] <= args["max_eta_minutes"])
+                        and compatible(d, state["excluded"])
+                    )
+
+                dishes = [d for d in dishes if eligible(d)]
                 previous_search = {"query": p.query or p.dish_id, "restaurant_id": p.restaurant_id,
                                    "filters": p.filters.model_dump(exclude_defaults=True, exclude_none=True)}
                 if not dishes:
-                    target = clean_label(p.query or p.filters.cuisine or "dishes")
-                    cap = f" within ₹{p.filters.max_price}" if p.filters.max_price is not None else ""
-                    return reply(f"I cannot find {target}{cap} at an open restaurant here with your restrictions. "
-                                 "Would you like to search for an alternative?", previous_search=previous_search)
+                    target = clean_label(query or p.filters.cuisine or "dishes")
+                    info = result.get("availability")
+                    if not info:
+                        return reply(f"No matching {target} found. What else would you like to try?",
+                                     previous_search=previous_search)
+                    reason = unavailable_message(target, info)
+                    alternatives = [d for d in info["alternatives"] if eligible(d)
+                                    and d["restaurant"]["city"] == info["city"] and d["restaurant"]["is_open"]]
+                    if not alternatives:
+                        return reply(reason + " I found no similar local options that fit. What else would you like?",
+                                     previous_search=previous_search)
+                    # Never run the order/add branch for a substitute without a new user choice.
+                    return reply(reason + "\nSimilar dishes nearby:\n" + dish_lines(alternatives),
+                                 choices=[{"id": d["id"]} for d in alternatives], choice_action="add",
+                                 choice_quantity=1, previous_search=previous_search)
                 if p.intent == "add" and len(dishes) == 1:
                     return await choose_or_add(dishes[0]["id"], p.quantity or 1)
                 if ordering:
@@ -280,12 +331,8 @@ def build_graph(checkpointer, planner=plan_message):
                         await tools.call("remove_from_cart", dish_id=selected["id"])
                         return reply("That selection exceeds your budget. What would you like to change?")
                     return await preview_cart()
-                lines = [
-                    f'{i}. {d["id"]} · {clean_label(d["name"])} · ₹{d["price"]} · {d["eta_minutes"]} min'
-                    for i, d in enumerate(dishes, 1)
-                ]
                 prefix = "Which dish did you mean?\n" if p.intent == "add" else ""
-                return reply(prefix + "\n".join(lines), choices=[{"id": d["id"]} for d in dishes], choice_action="add",
+                return reply(prefix + dish_lines(dishes), choices=[{"id": d["id"]} for d in dishes], choice_action="add",
                              choice_quantity=p.quantity or 1, previous_search=previous_search)
             if p.intent in ("remove", "quantity"):
                 cart = cart or await tools.call("view_cart")

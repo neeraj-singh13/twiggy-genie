@@ -129,3 +129,33 @@ def test_order_rejects_candidates_violating_explicit_constraints():
         assert not result["awaiting_confirmation"]
         assert calls == ["view_cart", "search_dishes"]
     asyncio.run(run())
+
+
+def test_unavailable_order_never_substitutes_automatically():
+    async def planner(text, context):
+        return Plan(intent="order", query="pizza", filters=SearchFilters(max_price=250))
+
+    calls = []
+
+    class Tools:
+        async def call(self, name, **args):
+            calls.append(name)
+            if name == "view_cart":
+                return {"items": []}
+            assert name == "search_dishes" and args["explain"]
+            dish = {"id": "D0001", "name": "Toast", "price": 210, "eta_minutes": 20,
+                    "restaurant": {"city": "Delhi", "is_open": True}}
+            return {"results": [], "availability": {
+                "city": "Delhi", "reason": "budget", "cap": 250,
+                "alternatives": [dish, dict(dish, id="D0002", price=400)],
+            }}
+
+    @asynccontextmanager
+    async def gateway(url, token):
+        yield Tools()
+
+    runner = GenieRunner(gateway=gateway, planner=planner)
+    result = asyncio.run(runner.chat(uuid4(), uuid4(), "alice", "order pizza under 250"))
+    assert "₹250" in result["message"] and "D0001" in result["message"]
+    assert "D0002" not in result["message"] and not result["awaiting_confirmation"]
+    assert calls == ["view_cart", "search_dishes"]

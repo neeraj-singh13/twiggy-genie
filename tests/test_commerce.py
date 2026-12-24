@@ -63,6 +63,25 @@ def test_menu_budget_boundary_and_reset(commerce):
         assert menu() == [d for d in baseline if cap is None or d["price"] <= cap]
 
 
+def test_dish_search_ignores_restaurant_names_before_ranking(commerce):
+    client, _ = commerce
+    headers = signup(client, "dish-search@example.com")
+
+    def search(q, limit=5, city="Delhi"):
+        return client.get("/api/search", headers=headers, params={
+            "city": city, "q": q, "limit": limit,
+        }).raise_for_status().json()
+
+    assert search("dosa") == {"total": 0, "results": []}
+    for q, city in [("DoSa", "Bengaluru"), ("paneer", "Delhi"), ("chicken", "Delhi")]:
+        matches = search(q, 300, city)
+        assert matches["total"] == len(matches["results"]) > 0
+        assert all(q.casefold() in d["name"].casefold() for d in matches["results"])
+        assert search(q, city=city)["results"] == matches["results"][:5]
+    assert search("Dosa Junction")["total"] == 0
+    assert [d["id"] for d in search("d1259")["results"]] == ["D1259"]
+
+
 def test_search_filters_and_menu(commerce):
     client, _ = commerce
     headers = signup(client, "search@example.com")
@@ -190,3 +209,48 @@ def test_order_lifecycle_confirmation_idempotency_and_isolation(commerce):
     cancel_path = "/api/orders/" + second["id"]
     assert client.post(cancel_path + "/cancel", headers=alice).json()["status"] == "cancelled"
     assert client.post(cancel_path + "/advance", headers=alice).status_code == 409
+
+
+def test_availability_reasons_and_filtered_alternatives(commerce):
+    client, _ = commerce
+    headers = signup(client, "availability@example.com")
+    for city, query, filters, reason in [
+        ("Delhi", "dosa", {}, "missing"),
+        ("Chennai", "Butter Chicken", {}, "closed"),
+        ("Delhi", "Butter Chicken", {"diet": "veg"}, "diet"),
+        ("Delhi", "Bhel Puri", {"exclude_allergens": "peanut"}, "allergen"),
+        ("Delhi", "Prawn Curry", {"max_price": 300}, "budget"),
+        ("Delhi", "Butter Chicken", {"max_eta_minutes": 0}, "filters"),
+    ]:
+        result = client.get("/api/search", headers=headers, params={
+            "city": city, "q": query, "explain": True, **filters,
+        }).raise_for_status().json()
+        assert result["results"] == [] and result["total"] == 0
+        info = result["availability"]
+        assert info["city"] == city and info["reason"] == reason
+        if reason == "allergen":
+            assert info["conflicts"] == ["peanut"]
+        if reason == "budget":
+            assert info["lowest_price"] == 395
+        options = info["alternatives"]
+        if reason == "filters":
+            assert options == []
+            continue
+        assert 1 <= len(options) <= 3
+        for dish in options:
+            assert dish["restaurant"]["city"] == city and dish["restaurant"]["is_open"]
+            assert query.casefold() not in dish["name"].casefold()
+            assert dish["price"] <= filters.get("max_price", 10000)
+            assert filters.get("exclude_allergens") not in dish["allergens"]
+            if reason in ("missing", "diet"):
+                assert dish["veg_type"] == "veg"
+
+    client.patch("/api/profile", headers=headers, json={
+        "city": "Delhi", "budget": 1, "allergens": ["peanut"],
+    }).raise_for_status()
+    for query, reason in [("Bhel Puri", "allergen"), ("Prawn Curry", "budget")]:
+        info = client.get("/api/search", headers=headers, params={
+            "q": query, "explain": True,
+        }).raise_for_status().json()["availability"]
+        assert info["reason"] == reason and info["cap"] == 1
+        assert not info["alternatives"]

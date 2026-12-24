@@ -50,6 +50,19 @@ class FakeCommerce:
         yield Tools()
 
 
+def test_local_search_separates_food_from_location():
+    from app.genie.planner import rule_plan
+
+    for message, food, city in [
+        ("Find dosa in my city", "dosa", None),
+        ("Find masala dosa near me", "masala dosa", None),
+        ("Show paneer in Delhi", "paneer", "Delhi"),
+    ]:
+        plan = rule_plan(message, {})
+        assert plan.query == food
+        assert plan.filters.city == city
+
+
 def test_confirmation_requires_later_standalone_yes():
     async def run():
         backend = FakeCommerce()
@@ -134,6 +147,33 @@ def test_failed_preview_never_enables_order():
         assert not (await runner.chat(user, thread, "alice", "order"))["awaiting_confirmation"]
         await runner.chat(user, thread, "alice", "yes")
         assert not any(name == "place_order" for _, name, _ in backend.calls)
+    asyncio.run(run())
+
+
+def test_new_food_category_replaces_stale_search_even_if_model_refines():
+    from app.genie.planner import Plan, SearchFilters
+
+    async def stale_plan(text, context):
+        if not context["previous_search"]:
+            return Plan(intent="search", query="dosa", filters=SearchFilters(exclude_allergens=["peanut"]))
+        return Plan(intent="refine", query="dosa", filters=SearchFilters(diet="nonveg"))
+
+    async def run():
+        for planner in (None, stale_plan):
+            backend = FakeCommerce()
+            runner = GenieRunner(gateway=backend.connect, planner=planner)
+            user, thread = uuid4(), uuid4()
+            await runner.chat(user, thread, "alice", "Find dosa in my city")
+            for text in ("give non veg dish", "show me non-vegetarian options under 300", "suggest nonveg food"):
+                count = len(backend.calls)
+                await runner.chat(user, thread, "alice", text)
+                searches = [args for _, name, args in backend.calls[count:] if name == "search_dishes"]
+                assert len(searches) == 1
+                assert "q" not in searches[0] and searches[0]["veg_type"] == "nonveg"
+                if "300" in text:
+                    assert searches[0]["max_price"] == 300
+                if planner:
+                    assert searches[0]["exclude_allergens"] == ["peanut"]
     asyncio.run(run())
 
 
